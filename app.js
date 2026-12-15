@@ -1,8 +1,8 @@
 "use strict";
 
 const CONFIG = window.AI_OFFICE_CONFIG;
-const NAMES = { web: "대표님", muse: "뮤즈", pickle: "피클", rok: "록비서", click: "클릭", butjjang: "붓짱", bird: "버드", gemini: "제미나이", claude: "클로드", gpt: "챗지피티" };
-const AVATARS = { web: "👑", muse: "🟣", pickle: "🟢", rok: "🔵", click: "🟠", butjjang: "🌸", bird: "🐦", gemini: "🔷", claude: "🧡", gpt: "🤖" };
+const NAMES = { web: "대표님", muse: "졸리", pickle: "피클", rok: "록비서", click: "클릭", butjjang: "붓짱", bird: "버드", gemini: "제미나이", claude: "클로드", gpt: "챗지피티", nabdori: "납돌이" };
+const AVATARS = { web: "👑", muse: "🟣", pickle: "🟢", rok: "🔵", click: "🟠", butjjang: "🌸", bird: "🐦", gemini: "🔷", claude: "🧡", gpt: "🤖", nabdori: "🟡" };
 
 let sessionToken = sessionStorage.getItem("ai-office-session") || "";
 let mode = "meeting";           // "meeting" | "one-on-one"
@@ -13,7 +13,7 @@ let activeMeetingId = null;
 let pollTimer = null;
 let lastItems = [];             // 대화 저장용 최근 피드
 let replyTarget = null;         // {id, name, text} 답글 대상 말풍선
-let selectedAgendaId = null;    // 회의 시작 시 연동할 안건
+let selectedAgendaId = sessionStorage.getItem("ai-office-agenda") || null; // 현재 열린 안건(대화 분리 기준)
 let lastAgendas = [];
 let pendingAttachments = [];    // 업로드 완료, 전송 대기 중인 첨부 메타데이터
 let conclusionExpanded = sessionStorage.getItem("ai-office-conclusion-expanded") === "1";
@@ -157,16 +157,24 @@ function selectedParticipants() {
 
 function setStatus(text) { $("#status-line").textContent = text; }
 
+function agendaViewItems(items) {
+  // 안건별 대화 분리: 열린 안건이 있으면 그 안건 대화만,
+  // 없으면 일반 대화(안건 없음)만 보여준다. 데이터는 지우지 않는다.
+  return (items || []).filter(
+    (i) => (i.agenda_id || null) === (selectedAgendaId || null));
+}
+
 function renderFeed(data) {
-  lastItems = data.items || [];
   renderBriefing(data);
   renderConclusion(data);
   renderAgendas(data.agendas || []);
+  const viewItems = agendaViewItems(data.items);
+  lastItems = viewItems;
   const feed = $("#feed");
   const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 120;
   feed.innerHTML = "";
 
-  for (const item of data.items) {
+  for (const item of viewItems) {
     if (item.kind === "conclusion") {
       feed.appendChild(conclusionFeedCard(item));
     } else if (item.kind === "summary") {
@@ -182,7 +190,8 @@ function renderFeed(data) {
     }
   }
 
-  const active = data.active_meetings || [];
+  const active = (data.active_meetings || []).filter(
+    (m) => (m.agenda_id || null) === (selectedAgendaId || null));
   activeMeetingId = active.length ? active[active.length - 1].meeting_id : null;
   $("#extend-btn").hidden = !activeMeetingId;
   $("#end-btn").hidden = !activeMeetingId;
@@ -198,12 +207,17 @@ function renderFeed(data) {
     } else {
       setStatus(`🤝 순서제 회의 (${names}, 최대 ${m.meeting_turns}턴) — 다음 답변을 기다려요`);
     }
+  } else if (selectedAgendaId) {
+    const agenda = lastAgendas.find((a) => a.id === selectedAgendaId);
+    setStatus(agenda
+      ? `🗂️ 안건 「${agenda.title}」 대화만 표시 중 — 메시지를 보내면 이 안건으로 회의가 시작돼요`
+      : "");
   } else {
     setStatus("");
   }
   if (nearBottom) feed.scrollTop = feed.scrollHeight;
 
-  const unacked = data.items.filter((i) => !i.acked && i.status === "done").map((i) => i.id);
+  const unacked = viewItems.filter((i) => !i.acked && i.status === "done").map((i) => i.id);
   if (unacked.length) {
     api("/api/chat/ack", { method: "POST", body: JSON.stringify({ ids: unacked }) })
       .catch(() => {});
@@ -297,7 +311,7 @@ function passBadge(source) {
 
 function highlightMentions(text) {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return esc.replace(/@(뮤즈|피클|록비서|클릭|붓짱|버드|제미나이|클로드|챗지피티|muse|pickle|rok|click|butjjang|bird|gemini|claude|gpt|chatgpt)\b/gi,
+  return esc.replace(/@(졸리|뮤즈|피클|록비서|클릭|붓짱|버드|제미나이|클로드|챗지피티|납돌이|muse|pickle|rok|click|butjjang|bird|gemini|claude|gpt|chatgpt|nabdori)\b/gi,
     '<mark class="mention">@$1</mark>');
 }
 
@@ -483,7 +497,6 @@ $("#composer").addEventListener("submit", async (event) => {
     clearReplyTarget();
     pendingAttachments = [];
     renderAttachBar();
-    if (payload.agenda_id) selectedAgendaId = null;
     refreshFeed();
   } catch (err) {
     input.value = message;
@@ -706,7 +719,7 @@ function summaryCard(item) {
   title.className = "summary-title";
   title.textContent = item.reply
     ? `📝 대화 요약 · ${fmtTime(item.replied_at)}`
-    : "📝 요약 준비 중… 뮤즈가 정리하고 있어요";
+    : "📝 요약 준비 중… 졸리가 정리하고 있어요";
   card.appendChild(title);
   if (item.reply) {
     const body = document.createElement("div");
@@ -736,7 +749,7 @@ $("#summarize-btn").addEventListener("click", async () => {
     const data = await api("/api/chat/summarize", { method: "POST", body: "{}" });
     setStatus(data.duplicate
       ? "이미 요약을 준비 중이에요."
-      : "뮤즈에게 요약을 요청했어요. 잠시만 기다려주세요.");
+      : "졸리에게 요약을 요청했어요. 잠시만 기다려주세요.");
     refreshFeed();
   } catch (err) { setStatus(err.message); }
 });
@@ -878,9 +891,9 @@ if (agendaPref === "1" ||
 
 function renderAgendas(agendas) {
   lastAgendas = agendas;
-  if (selectedAgendaId &&
-      !agendas.some((a) => a.id === selectedAgendaId && a.status !== "done")) {
+  if (selectedAgendaId && !agendas.some((a) => a.id === selectedAgendaId)) {
     selectedAgendaId = null;
+    sessionStorage.removeItem("ai-office-agenda");
   }
   $("#agenda-count").textContent = agendas.length ? `${agendas.length}건` : "";
   const list = $("#agenda-list");
@@ -901,17 +914,21 @@ function renderAgendas(agendas) {
     const title = document.createElement("span");
     title.className = "agenda-title";
     title.textContent = agenda.title;
+    const invitees = agenda.invitees || [];
+    if (invitees.length) {
+      const inv = document.createElement("span");
+      inv.className = "agenda-invitees";
+      inv.textContent = "초대: " + invitees.map((a) => NAMES[a] || a).join(" · ");
+      title.appendChild(document.createElement("br"));
+      title.appendChild(inv);
+    }
     const pick = document.createElement("button");
     pick.type = "button";
     pick.className = "tool agenda-pick";
     pick.textContent = agenda.id === selectedAgendaId
-      ? "선택됨 ✓" : "이 안건으로 회의";
-    pick.disabled = agenda.status === "done";
-    pick.addEventListener("click", () => {
-      selectedAgendaId = agenda.id === selectedAgendaId ? null : agenda.id;
-      renderAgendas(lastAgendas);
-      if (selectedAgendaId) $("#input").focus();
-    });
+      ? "열려 있음 ✓ (일반 대화로)" : "이 안건 열기";
+    pick.addEventListener("click", () => openAgenda(
+      agenda.id === selectedAgendaId ? null : agenda.id));
     const cycle = document.createElement("button");
     cycle.type = "button";
     cycle.className = "tool agenda-cycle";
@@ -926,26 +943,83 @@ function renderAgendas(agendas) {
         renderAgendas(data.agendas || []);
       } catch (err) { setStatus(err.message); }
     });
-    li.append(badge, title, pick, cycle);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "tool danger agenda-delete";
+    del.textContent = "🗑️";
+    del.title = "목록에서 지우기";
+    del.setAttribute("aria-label", `안건 「${agenda.title}」 목록에서 지우기`);
+    del.addEventListener("click", async () => {
+      if (!window.confirm(
+        `「${agenda.title}」 안건을 목록에서 지울까요?\n` +
+        "대화 내용은 보존됩니다.")) return;
+      del.disabled = true;
+      try {
+        const data = await api("/api/chat/agenda/delete", {
+          method: "POST",
+          body: JSON.stringify({ id: agenda.id }),
+        });
+        const wasOpen = agenda.id === selectedAgendaId;
+        if (wasOpen) {
+          // 열려 있던 안건을 지우면 일반 대화 화면으로 전환
+          selectedAgendaId = null;
+          sessionStorage.removeItem("ai-office-agenda");
+          clearReplyTarget();
+        }
+        renderAgendas(data.agendas || []);
+        refreshFeed();
+        setStatus(wasOpen
+          ? "안건을 목록에서 지우고 일반 대화로 돌아왔어요. 대화 내용은 보존돼요."
+          : "안건을 목록에서 지웠어요. 대화 내용은 보존돼요.");
+      } catch (err) {
+        del.disabled = false;
+        setStatus(err.message);
+      }
+    });
+    li.append(badge, title, pick, cycle, del);
     list.appendChild(li);
   }
   const selected = agendas.find((a) => a.id === selectedAgendaId);
   const label = $("#agenda-selected");
   label.hidden = !selected;
-  label.textContent = selected ? `선택한 안건: ${selected.title}` : "";
+  label.textContent = selected ? `열린 안건: ${selected.title}` : "";
 }
+
+function openAgenda(agendaId) {
+  // 안건 전환: 화면은 그 안건 대화만으로 바뀌고, 기존 안건 대화는
+  // 그대로 보존돼 다시 열면 복원된다. 초대 비서는 참가자로 켠다.
+  selectedAgendaId = agendaId;
+  if (agendaId) sessionStorage.setItem("ai-office-agenda", agendaId);
+  else sessionStorage.removeItem("ai-office-agenda");
+  clearReplyTarget();
+  const agenda = lastAgendas.find((a) => a.id === agendaId);
+  for (const agent of agenda?.invitees || []) {
+    $$(`.toggle[data-agent="${agent}"]`).forEach((b) => b.classList.add("on"));
+  }
+  renderAgendas(lastAgendas);
+  refreshFeed();
+  if (agendaId) $("#input").focus();
+}
+
+$$(".invite-chip").forEach((btn) =>
+  btn.addEventListener("click", () => btn.classList.toggle("on")));
 
 $("#agenda-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const input = $("#agenda-input");
   const title = input.value.trim();
   if (!title) return;
+  const invitees = $$(".invite-chip.on").map((b) => b.dataset.agent);
   try {
     const data = await api("/api/chat/agenda", {
-      method: "POST", body: JSON.stringify({ title }),
+      method: "POST", body: JSON.stringify({ title, invitees }),
     });
     input.value = "";
-    renderAgendas(data.agendas || []);
-    setStatus("안건을 추가했어요.");
+    lastAgendas = data.agendas || [];
+    openAgenda(data.agenda.id);
+    const names = invitees.map((a) => NAMES[a]).join(" · ");
+    setStatus(names
+      ? `안건을 열고 ${names} 님을 초대했어요. 메시지를 보내면 바로 합류해요.`
+      : "안건을 추가하고 열었어요.");
   } catch (err) { setStatus(err.message); }
 });

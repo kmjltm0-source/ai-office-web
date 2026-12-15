@@ -94,6 +94,7 @@ button.toggle.bird.on     { background: var(--mint); border-color: var(--sky); }
 button.toggle.gemini.on   { background: var(--lilac); border-color: var(--navy-2); }
 button.toggle.claude.on   { background: var(--peach); border-color: var(--coral); }
 button.toggle.gpt.on      { background: var(--line); border-color: var(--muted); }
+button.toggle.nabdori.on  { background: #FFF3B0; border-color: #E9C46A; }
 button.toggle:not(.on)  { opacity: .45; text-decoration: line-through; }
 button.mode.on, button.pill.on { background: var(--navy); color: #fff; border-color: var(--navy); }
 #extend-btn { background: var(--cream); border-color: var(--lime-deep); font-weight: 700; }
@@ -117,6 +118,7 @@ header, #briefing, #controls, #status-line, #composer { flex: none; }
 .msg.gemini .bubble   { background: var(--lilac); border: 1px solid var(--navy-2); border-bottom-left-radius: 4px; }
 .msg.claude .bubble   { background: var(--peach); border: 1px solid var(--coral); border-bottom-left-radius: 4px; }
 .msg.gpt .bubble      { background: var(--line); border-bottom-left-radius: 4px; }
+.msg.nabdori .bubble  { background: #FFF3B0; border: 1px solid #E9C46A; border-bottom-left-radius: 4px; }
 .msg .meta { font-size: 12px; color: var(--muted); margin: 0 6px 3px; font-weight: 600; }
 .msg.web .meta { text-align: right; }
 .badge {
@@ -330,7 +332,11 @@ button.tool.danger { background: var(--peach); border-color: var(--coral); }
 .agenda-status.waiting { background: var(--line); color: var(--muted); }
 .agenda-status.active { background: var(--sky); }
 .agenda-status.done { background: var(--mint); }
-#agenda-form { display: flex; gap: 8px; }
+button.tool.agenda-delete {
+  flex: none; padding: 5px 9px; line-height: 1;
+}
+button.tool.agenda-delete:hover { background: var(--coral); }
+#agenda-form { display: flex; gap: 8px; flex-wrap: wrap; }
 #agenda-input {
   flex: 1; min-width: 0; border: 1px solid var(--line);
   border-radius: 999px; padding: 7px 14px; font-size: 14px;
@@ -460,3 +466,12 @@ h1 .title-logos { display: inline-flex; align-items: center; gap: 4px; vertical-
 h1 .title-logos img { width: 26px; height: 26px; display: block; }
 #login-gate h1 .title-logos img { width: 34px; height: 34px; }
 @media (max-width: 480px) { header h1 .title-logos img { width: 22px; height: 22px; } }
+
+/* 안건 초대 칩·초대 표시 */
+#agenda-invite-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 6px; width: 100%; }
+button.invite-chip {
+  border: 1px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 4px 11px; font-size: 12px; cursor: pointer; color: var(--muted);
+}
+button.invite-chip.on { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 700; }
+.agenda-invitees { font-size: 12px; color: var(--muted); }
