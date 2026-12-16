@@ -4,7 +4,7 @@ const CONFIG = window.AI_OFFICE_CONFIG;
 const NAMES = { web: "대표님", muse: "졸리", pickle: "피클", rok: "록비서", click: "클릭", butjjang: "붓짱", bird: "버드", gemini: "제미나이", claude: "클로드", gpt: "챗지피티", nabdori: "납돌이" };
 const AVATARS = { web: "👑", muse: "🟣", pickle: "🟢", rok: "🔵", click: "🟠", butjjang: "🌸", bird: "🐦", gemini: "🔷", claude: "🧡", gpt: "🤖", nabdori: "🟡" };
 
-let sessionToken = sessionStorage.getItem("ai-office-session") || "";
+let sessionToken = localStorage.getItem("ai-office-session") || "";
 let mode = "meeting";           // "meeting" | "one-on-one"
 let oneOnOneTarget = null;
 let meetingTurns = Number(sessionStorage.getItem("ai-office-turns") || 12);
@@ -30,7 +30,7 @@ async function api(path, options = {}) {
       ...(options.headers || {}),
     },
   });
-  if (resp.status === 401) { logout(); throw new Error("세션 만료"); }
+  if (resp.status === 401) { logout(true); throw new Error("세션 만료"); }
   if (!resp.ok) {
     const data = await resp.json().catch(() => ({}));
     throw new Error(data.detail || `요청 실패 (${resp.status})`);
@@ -48,12 +48,21 @@ function showRoom(email) {
   pollTimer = setInterval(refreshFeed, 5000);
 }
 
-function logout() {
+let lastSilentReauth = 0;
+
+function logout(trySilentReauth) {
   sessionToken = "";
-  sessionStorage.removeItem("ai-office-session");
+  localStorage.removeItem("ai-office-session");
   clearInterval(pollTimer);
   $("#room").hidden = true;
   $("#login-gate").hidden = false;
+  if (trySilentReauth) {
+    // 세션만 만료된 경우: 구글에 로그인돼 있으면 클릭 없이 재로그인 (20초에 한 번만 시도)
+    if (Date.now() - lastSilentReauth > 20000) { lastSilentReauth = Date.now(); silentReauth(); }
+  } else if (gisReady) {
+    google.accounts.id.disableAutoSelect();  // 직접 로그아웃: 자동 재로그인 금지
+    renderGoogleButton();
+  }
 }
 
 async function onGoogleCredential(response) {
@@ -66,11 +75,42 @@ async function onGoogleCredential(response) {
     if (!resp.ok) throw new Error("허용되지 않은 계정이거나 로그인에 실패했습니다.");
     const data = await resp.json();
     sessionToken = data.session_token;
-    sessionStorage.setItem("ai-office-session", sessionToken);
+    localStorage.setItem("ai-office-session", sessionToken);
     showRoom(data.email);
   } catch (err) {
     $("#login-error").textContent = err.message;
   }
+}
+
+let gisReady = false;
+
+function initGoogleOnce() {
+  if (gisReady) return true;
+  if (!window.google?.accounts?.id) return false;
+  google.accounts.id.initialize({
+    client_id: CONFIG.GOOGLE_CLIENT_ID,
+    callback: onGoogleCredential,
+    auto_select: true,             // 구글 세션이 살아 있으면 credential 자동 반환
+    use_fedcm_for_prompt: true,
+    cancel_on_tap_outside: false,
+  });
+  gisReady = true;
+  return true;
+}
+
+function renderGoogleButton() {
+  const box = $("#google-btn");
+  if (!box || !gisReady) return;
+  box.innerHTML = "";
+  google.accounts.id.renderButton(box,
+    { theme: "outline", size: "large", text: "signin_with" });
+}
+
+// 저장된 세션이 없거나 만료됐을 때: 버튼은 항상 그리고, One Tap으로 조용한 재로그인을 시도
+function silentReauth() {
+  if (!initGoogleOnce()) { setTimeout(silentReauth, 400); return; }
+  renderGoogleButton();
+  google.accounts.id.prompt();
 }
 
 window.addEventListener("load", () => {
@@ -79,19 +119,10 @@ window.addEventListener("load", () => {
   $$(".discuss").forEach((b) =>
     b.classList.toggle("on", b.dataset.discuss === discussionMode));
   if (sessionToken) { showRoom(""); return; }
-  const init = () => {
-    if (!window.google?.accounts?.id) { setTimeout(init, 300); return; }
-    google.accounts.id.initialize({
-      client_id: CONFIG.GOOGLE_CLIENT_ID,
-      callback: onGoogleCredential,
-    });
-    google.accounts.id.renderButton($("#google-btn"),
-      { theme: "outline", size: "large", text: "signin_with" });
-  };
-  init();
+  silentReauth();
 });
 
-$("#logout").addEventListener("click", logout);
+$("#logout").addEventListener("click", () => logout(false));
 
 // ------------------------------------------------------------------ 컨트롤
 
@@ -421,7 +452,7 @@ async function uploadFiles(files) {
         headers: { Authorization: `Bearer ${sessionToken}` },
         body: form,
       });
-      if (resp.status === 401) { logout(); return; }
+      if (resp.status === 401) { logout(true); return; }
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.detail || `업로드 실패 (${resp.status})`);
       pendingAttachments.push(data.attachment);
