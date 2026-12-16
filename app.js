@@ -621,23 +621,22 @@ function renderBriefing(data) {
   }
 }
 
-$("#briefing-toggle").addEventListener("click", () => {
-  const grid = $("#briefing-grid");
-  const collapsed = grid.hidden = !grid.hidden;
+function setBriefingCollapsed(collapsed) {
+  $("#briefing-grid").hidden = collapsed;
   $("#briefing-toggle").setAttribute("aria-expanded", String(!collapsed));
   $("#briefing-arrow").textContent = collapsed ? "▸" : "▾";
-  sessionStorage.setItem("ai-office-briefing-collapsed", collapsed ? "1" : "");
-});
-
-// 모바일은 기본 접힘(대화부터 보이게), 사용자가 펼친 적 있으면 그 선택 유지
-const briefingPref = sessionStorage.getItem("ai-office-briefing-collapsed");
-if (briefingPref === "1" || (briefingPref === null && window.matchMedia("(max-width: 640px)").matches)) {
-  $("#briefing-grid").hidden = true;
-  $("#briefing-toggle").setAttribute("aria-expanded", "false");
-  $("#briefing-arrow").textContent = "▸";
 }
 
-// 설정 패널(참가·방식·토론·상한·기록) 숨기기: 기본 보이기, 숨기면 선택 유지
+$("#briefing-toggle").addEventListener("click", () => {
+  const collapsed = !$("#briefing-grid").hidden;
+  setBriefingCollapsed(collapsed);
+  sessionStorage.setItem("ai-office-briefing-collapsed", collapsed ? "1" : "0");
+});
+
+// 기본은 접힘 — 대화창을 화면 대부분으로. 사용자가 펼친 선택은 세션 동안 유지
+setBriefingCollapsed(sessionStorage.getItem("ai-office-briefing-collapsed") !== "0");
+
+// 설정 패널(참가·방식·토론·상한·기록) 숨기기: 기본 숨김(대화창 확보), 펼치면 선택 유지
 function setControlsHidden(hidden) {
   $("#controls").hidden = hidden;
   $("#controls-toggle").setAttribute("aria-expanded", String(!hidden));
@@ -647,9 +646,9 @@ function setControlsHidden(hidden) {
 $("#controls-toggle").addEventListener("click", () => {
   const hidden = !$("#controls").hidden;
   setControlsHidden(hidden);
-  localStorage.setItem("ai-office-controls-hidden", hidden ? "1" : "");
+  localStorage.setItem("ai-office-controls-hidden", hidden ? "1" : "0");
 });
-if (localStorage.getItem("ai-office-controls-hidden") === "1") setControlsHidden(true);
+setControlsHidden(localStorage.getItem("ai-office-controls-hidden") !== "0");
 
 // ------------------------------------------------------------------ 기록 (저장·요약·비우기)
 
@@ -871,7 +870,7 @@ function conclusionFeedCard(item) {
 const AGENDA_STATUS = { waiting: "대기", active: "진행", done: "완료" };
 const AGENDA_NEXT = { waiting: "active", active: "done", done: "waiting" };
 
-// 안건 접기: 모바일은 기본 접힘(대화창 확보), 펼침/접힘 선택은 기기에 유지
+// 안건 접기: 기본 접힘(대화창 확보), 펼침/접힘 선택은 기기에 유지
 function setAgendaCollapsed(collapsed) {
   $("#agenda-body").hidden = collapsed;
   $("#agenda-toggle").setAttribute("aria-expanded", String(!collapsed));
@@ -882,12 +881,7 @@ $("#agenda-toggle").addEventListener("click", () => {
   setAgendaCollapsed(collapsed);
   localStorage.setItem("ai-office-agenda-collapsed", collapsed ? "1" : "0");
 });
-const agendaPref = localStorage.getItem("ai-office-agenda-collapsed");
-if (agendaPref === "1" ||
-    (agendaPref === null &&
-     window.matchMedia("(max-width: 640px)").matches)) {
-  setAgendaCollapsed(true);
-}
+setAgendaCollapsed(localStorage.getItem("ai-office-agenda-collapsed") !== "0");
 
 function renderAgendas(agendas) {
   lastAgendas = agendas;

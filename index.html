@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
 <title>AI 비서실</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=20261215b">
+<link rel="stylesheet" href="style.css?v=20261216a">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js?v=20261213k"></script>
 </head>
@@ -33,10 +33,10 @@
   </header>
 
   <section id="briefing" aria-label="아침 브리핑">
-    <button type="button" id="briefing-toggle" aria-expanded="true">
-      <span>☀️ 아침 브리핑</span><span id="briefing-arrow">▾</span>
+    <button type="button" id="briefing-toggle" aria-expanded="false" aria-controls="briefing-grid">
+      <span>☀️ 아침 브리핑</span><span id="briefing-arrow">▸</span>
     </button>
-    <div id="briefing-grid">
+    <div id="briefing-grid" hidden>
       <div class="brief-cell">
         <h2>🗓️ 오늘 일정·할 일</h2>
         <div class="brief-body" id="brief-today"></div>
@@ -87,15 +87,15 @@
 
   <section id="agendas" aria-label="주제별 안건 리스트">
     <div id="agenda-head">
-      <button type="button" id="agenda-toggle" aria-expanded="true"
+      <button type="button" id="agenda-toggle" aria-expanded="false"
               aria-controls="agenda-body">
         <span>🗂️ 안건</span>
         <span id="agenda-count"></span>
-        <span id="agenda-arrow">▾</span>
+        <span id="agenda-arrow">▸</span>
       </button>
       <span id="agenda-selected" hidden></span>
     </div>
-    <div id="agenda-body">
+    <div id="agenda-body" hidden>
       <ul id="agenda-list"></ul>
       <form id="agenda-form">
         <input id="agenda-input" type="text" maxlength="300"
@@ -119,10 +119,10 @@
   </section>
 
   <div id="controls-toggle-bar">
-    <button type="button" id="controls-toggle" aria-expanded="true" aria-controls="controls">⚙️ 설정 숨기기 <span id="controls-arrow">▾</span></button>
+    <button type="button" id="controls-toggle" aria-expanded="false" aria-controls="controls">⚙️ 설정 보이기 <span id="controls-arrow">▸</span></button>
   </div>
 
-  <section id="controls">
+  <section id="controls" hidden>
     <div class="row" id="participant-row" aria-label="참가 비서 선택">
       <span class="label">참가</span>
       <button type="button" class="toggle muse on" data-agent="muse">졸리</button>
@@ -187,7 +187,7 @@
   <form id="composer">
     <button type="button" id="attach-btn" title="파일·사진·영상 첨부 (사진 10MB · 영상 50MB · 파일 20MB)">📎</button>
     <input type="file" id="file-input" multiple hidden>
-    <textarea id="input" rows="2" placeholder="지시를 입력하세요. 회의 중에도 끼어들 수 있습니다. 파일은 끌어다 놓거나 붙여넣어도 돼요."></textarea>
+    <textarea id="input" rows="1" placeholder="지시를 입력하세요. 회의 중에도 끼어들 수 있습니다. 파일은 끌어다 놓거나 붙여넣어도 돼요."></textarea>
     <button type="submit" id="send-btn">보내기</button>
   </form>
   <footer id="creator-credit">
@@ -197,6 +197,6 @@
   </footer>
 </div>
 
-<script src="app.js?v=20261215b"></script>
+<script src="app.js?v=20261216a"></script>
 </body>
 </html>
