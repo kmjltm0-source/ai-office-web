@@ -621,10 +621,18 @@ function renderBriefing(data) {
   }
 }
 
+function keepPanelsInView(el) {
+  const panels = $("#panels");
+  if (!panels) return;
+  if (!el) { panels.scrollTop = 0; return; }
+  el.scrollIntoView({ block: "nearest" });
+}
+
 function setBriefingCollapsed(collapsed) {
   $("#briefing-grid").hidden = collapsed;
   $("#briefing-toggle").setAttribute("aria-expanded", String(!collapsed));
   $("#briefing-arrow").textContent = collapsed ? "▸" : "▾";
+  keepPanelsInView(collapsed ? null : $("#briefing"));
 }
 
 $("#briefing-toggle").addEventListener("click", () => {
@@ -642,6 +650,7 @@ function setControlsHidden(hidden) {
   $("#controls-toggle").setAttribute("aria-expanded", String(!hidden));
   $("#controls-toggle").firstChild.textContent = hidden ? "⚙️ 설정 보이기 " : "⚙️ 설정 숨기기 ";
   $("#controls-arrow").textContent = hidden ? "▸" : "▾";
+  keepPanelsInView(hidden ? null : $("#controls"));
 }
 $("#controls-toggle").addEventListener("click", () => {
   const hidden = !$("#controls").hidden;
@@ -875,6 +884,7 @@ function setAgendaCollapsed(collapsed) {
   $("#agenda-body").hidden = collapsed;
   $("#agenda-toggle").setAttribute("aria-expanded", String(!collapsed));
   $("#agenda-arrow").textContent = collapsed ? "▸" : "▾";
+  keepPanelsInView(collapsed ? null : $("#agendas"));
 }
 $("#agenda-toggle").addEventListener("click", () => {
   const collapsed = !$("#agenda-body").hidden;
